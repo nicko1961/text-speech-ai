@@ -6,6 +6,7 @@ const CUSTOM_STORAGE_KEY = 'aac-custom-phrases'
 const CUSTOM_SAVED_AT_KEY = 'aac-custom-phrases-saved-at'
 const STORAGE_HEALTH_KEY = 'aac-storage-health-check'
 const LARGE_MODE_KEY = 'aac-large-mode'
+const HOME_SCREEN_PREF_KEY = 'aac-skip-home'
 const PHRASE_EXPORT_VERSION = 1
 const MAX_SPEECH_LOG_ITEMS = 25
 const DEFAULT_VISIBLE_SPEECH_LOG_ITEMS = 5
@@ -61,6 +62,14 @@ const readLargeMode = () => {
   }
 }
 
+const readSkipHome = () => {
+  try {
+    return window.localStorage.getItem(HOME_SCREEN_PREF_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 const LABELS = {
   'en-US': {
     title: 'AAC Medical Communication Device',
@@ -108,6 +117,13 @@ const LABELS = {
     spokenEnglish: 'English',
     showMore: 'Show more',
     showLess: 'Show less',
+    homeTitle: 'Medical Communication Assistant',
+    homeSubtitle: 'Open the AAC device interface for bedside communication.',
+    homeStart: 'Start Communication Device',
+    homeEmergencyStart: 'Start in Emergency Mode',
+    homeSkip: 'Skip home next time',
+    backHome: 'Home',
+    homeIcon: 'Home Screen',
   },
   'hi-IN': {
     title: 'एएसी मेडिकल कम्युनिकेशन डिवाइस',
@@ -155,6 +171,13 @@ const LABELS = {
     spokenEnglish: 'अंग्रेजी',
     showMore: 'और दिखाएं',
     showLess: 'कम दिखाएं',
+    homeTitle: 'मेडिकल कम्युनिकेशन असिस्टेंट',
+    homeSubtitle: 'बेडसाइड कम्युनिकेशन के लिए एएसी डिवाइस इंटरफेस खोलें।',
+    homeStart: 'कम्युनिकेशन डिवाइस शुरू करें',
+    homeEmergencyStart: 'इमरजेंसी मोड में शुरू करें',
+    homeSkip: 'अगली बार होम स्क्रीन छोड़ें',
+    backHome: 'होम',
+    homeIcon: 'होम स्क्रीन',
   },
 }
 
@@ -184,6 +207,8 @@ function App() {
   const [lastSavedAt, setLastSavedAt] = useState(() => readSavedAt())
   const [isStorageWritable, setIsStorageWritable] = useState(() => canWriteLocalStorage())
   const [isLargeMode, setIsLargeMode] = useState(() => readLargeMode())
+  const [skipHome, setSkipHome] = useState(() => readSkipHome())
+  const [currentView, setCurrentView] = useState(() => (readSkipHome() ? 'app' : 'home'))
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [lastSpoken, setLastSpoken] = useState(null)
   const [isTestMode, setIsTestMode] = useState(false)
@@ -212,12 +237,13 @@ function App() {
         window.localStorage.setItem(CUSTOM_SAVED_AT_KEY, lastSavedAt)
       }
       window.localStorage.setItem(LARGE_MODE_KEY, isLargeMode ? '1' : '0')
+      window.localStorage.setItem(HOME_SCREEN_PREF_KEY, skipHome ? '1' : '0')
       setIsStorageWritable(true)
     } catch {
       // Keep app usable even when storage is unavailable.
       setIsStorageWritable(false)
     }
-  }, [customPhrases, isLargeMode, lastSavedAt])
+  }, [customPhrases, isLargeMode, lastSavedAt, skipHome])
 
   const markSavedNow = () => {
     setLastSavedAt(new Date().toISOString())
@@ -438,6 +464,62 @@ function App() {
     : speechLog.slice(0, DEFAULT_VISIBLE_SPEECH_LOG_ITEMS)
   const hasMoreSpeechLog = speechLog.length > DEFAULT_VISIBLE_SPEECH_LOG_ITEMS
 
+  const openApp = () => {
+    setCurrentView('app')
+  }
+
+  const openEmergencyMode = () => {
+    const emergencyText = (EMERGENCY_PHRASES[selectedShortCode] ?? EMERGENCY_PHRASES.en)[0]
+    const emergencyEnglish = EMERGENCY_PHRASES.en[0] ?? emergencyText
+    setCurrentView('app')
+    setTimeout(() => {
+      handleSpeak(emergencyText, selectedLanguage, emergencyEnglish)
+    }, 0)
+  }
+
+  if (currentView === 'home') {
+    return (
+      <div className="min-h-screen overflow-x-hidden bg-[radial-gradient(circle_at_top_left,_#1f2d37,_#0d1117_55%)] text-slate-100">
+        <main className="mobile-shell w-full px-3 py-8 sm:px-4 sm:py-12">
+          <section className="animate-[rise_500ms_ease-out] rounded-xl border border-cyan-200/20 bg-slate-900/70 p-5 shadow-[0_10px_30px_rgba(8,145,178,0.15)] sm:p-7">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-200">AAC Device</p>
+            <h1 className="mt-2 break-words text-2xl font-bold leading-tight tracking-tight text-cyan-100 sm:text-3xl">
+              {labels.homeTitle}
+            </h1>
+            <p className="mt-3 text-sm text-cyan-50/90 sm:text-base">{labels.homeSubtitle}</p>
+
+            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={openApp}
+                className="min-h-12 rounded-lg border border-emerald-300/60 bg-emerald-700 px-4 py-2 text-sm font-bold text-emerald-50 transition hover:bg-emerald-600"
+              >
+                {labels.homeStart}
+              </button>
+              <button
+                type="button"
+                onClick={openEmergencyMode}
+                className="min-h-12 rounded-lg border border-rose-300/60 bg-rose-700 px-4 py-2 text-sm font-bold text-rose-50 transition hover:bg-rose-600"
+              >
+                {labels.homeEmergencyStart}
+              </button>
+            </div>
+
+            <label className="mt-5 flex items-center gap-2 text-sm font-semibold text-slate-200">
+              <input
+                type="checkbox"
+                checked={skipHome}
+                onChange={(event) => setSkipHome(event.target.checked)}
+                className="h-4 w-4 rounded border-slate-500 bg-slate-800"
+              />
+              {labels.homeSkip}
+            </label>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div
       className={`min-h-screen overflow-x-hidden bg-[radial-gradient(circle_at_top_left,_#1f2d37,_#0d1117_55%)] text-slate-100 ${
@@ -446,7 +528,7 @@ function App() {
     >
       <header className="sticky top-0 z-20 border-b-4 border-rose-200 bg-rose-700/95 px-3 py-3 shadow-[0_8px_30px_rgba(244,63,94,0.35)] backdrop-blur sm:px-4 sm:py-4">
         <div className="mobile-shell flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-rose-100">{labels.emergency}</p>
             <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap">
               {emergencyTexts.map((text, index) => {
@@ -470,20 +552,45 @@ function App() {
               })}
             </div>
           </div>
-          <label className="flex w-full flex-col gap-1 text-sm font-semibold text-rose-50 md:w-auto md:items-end">
-            <span>{labels.language}</span>
-            <select
-              value={selectedLanguage}
-              onChange={(event) => setSelectedLanguage(event.target.value)}
-              className="min-h-12 w-full rounded-md border border-rose-200/50 bg-rose-900 px-3 py-2 text-sm text-rose-50 md:w-auto"
+          <div className="flex w-full items-end gap-2 md:w-auto md:flex-col md:items-end">
+            <button
+              type="button"
+              onClick={() => setCurrentView('home')}
+              className="min-h-12 rounded-md border border-rose-200/50 bg-rose-900 px-3 py-2 text-sm font-bold text-rose-50 transition hover:bg-rose-800"
+              aria-label={labels.homeIcon}
+              title={labels.backHome}
             >
-              {SUPPORTED_LANGUAGES.map((language) => (
-                <option key={language.code} value={language.code}>
-                  {language.label} ({language.native})
-                </option>
-              ))}
-            </select>
-          </label>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <path d="M3 10.5 12 3l9 7.5" />
+                <path d="M5.5 9.5V21h13V9.5" />
+                <path d="M10 21v-6h4v6" />
+              </svg>
+            </button>
+            <label className="flex w-full flex-col gap-1 text-sm font-semibold text-rose-50 md:w-auto md:items-end">
+              <span>{labels.language}</span>
+              <select
+                value={selectedLanguage}
+                onChange={(event) => setSelectedLanguage(event.target.value)}
+                className="min-h-12 w-full rounded-md border border-rose-200/50 bg-rose-900 px-3 py-2 text-sm text-rose-50 md:w-auto"
+              >
+                {SUPPORTED_LANGUAGES.map((language) => (
+                  <option key={language.code} value={language.code}>
+                    {language.label} ({language.native})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
       </header>
 
@@ -504,6 +611,14 @@ function App() {
             {labels.subtitle}
           </p>
           <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center">
+            <button
+              type="button"
+              onClick={() => setCurrentView('home')}
+              className="min-h-10 w-full whitespace-normal rounded-md border border-cyan-300/60 bg-cyan-700 px-2 py-1.5 text-center text-[11px] font-bold leading-tight text-cyan-50 transition hover:bg-cyan-600 sm:w-auto sm:px-3 sm:text-xs"
+              aria-label={labels.backHome}
+            >
+              {labels.backHome}
+            </button>
             <button
               type="button"
               onClick={stopSpeaking}
